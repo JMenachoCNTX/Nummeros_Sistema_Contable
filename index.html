@@ -347,8 +347,13 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.48';
+const VERSION='V3.49';
 const CHANGELOG=[
+  {v:'V3.49', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: nuevo "Intermediario de IA" (Apps Script). Las API keys de DeepSeek y Gemini se guardan escondidas allá y ya no en el sistema ni en la nube, así nadie puede verlas ni gastarlas. Texto → DeepSeek; imágenes y PDF → Gemini.',
+    'El intermediario solo responde a los usuarios autorizados del sistema (correo + PIN) y tiene un límite diario de consultas por usuario y para todo el equipo.',
+    'Mientras no se configure el intermediario, todo sigue funcionando como antes con las keys pegadas en esta pestaña.'
+  ]},
   {v:'V3.48', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: las API keys compartidas (principal y de Visión) ya no se pueden borrar sin querer. Si un navegador o una versión vieja no las tiene, se conservan las de la nube; y si alguna se perdió de la nube, un navegador que la tenga la vuelve a subir.'
   ]},
@@ -853,7 +858,7 @@ var CX_LISTAS=['planCuentas'];          // listas protegidas dentro de contax_co
 // V3.45: UFVs y NITs viven en su propio documento (contax_config/listas). Las versiones viejas del sistema
 // que sigan abiertas solo escriben en "global", así que ya no pueden borrarlas.
 var CX_LISTAS2=['ufvData','nits'];
-var CX_IA_KEYS=['ia_key','ia_prov','ia_vkey','ia_vprov']; // V3.48: llaves de IA compartidas que nunca se borran desde un navegador que no las tiene
+var CX_IA_KEYS=['ia_key','ia_prov','ia_vkey','ia_vprov','ia_proxy']; // V3.48: llaves de IA compartidas que nunca se borran desde un navegador que no las tiene
 var fbListasLoaded=false,fbListasCloud=null,fbListasListener=null,_fbGlobalRawListas=null,_listasTimer=null;
 function cxPermitirVacio(k){_cxAllowEmpty[k]=true;}
 var fbAuthResolved=false,fbUnavailable=false;
@@ -1360,7 +1365,8 @@ function globalSnapshot(){
     ia_key:localStorage.getItem('ia_key')||null,
     ia_prov:localStorage.getItem('ia_prov')||null,
     ia_vkey:localStorage.getItem('ia_vkey')||null,
-    ia_vprov:localStorage.getItem('ia_vprov')||null
+    ia_vprov:localStorage.getItem('ia_vprov')||null,
+    ia_proxy:localStorage.getItem('ia_proxy')||null
   };
 }
 function applyGlobal(g){
@@ -1378,6 +1384,8 @@ function applyGlobal(g){
   if(g.ia_prov)try{localStorage.setItem('ia_prov',g.ia_prov);}catch(e){}
   if(g.ia_vkey)try{localStorage.setItem('ia_vkey',g.ia_vkey);}catch(e){}
   if(g.ia_vprov)try{localStorage.setItem('ia_vprov',g.ia_vprov);}catch(e){}
+  // V3.49: con intermediario de IA, las keys ya no se guardan en el navegador
+  if(g.ia_proxy)try{localStorage.setItem('ia_proxy',g.ia_proxy);localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');}catch(e){}
   try{localStorage.setItem('contax_v2',JSON.stringify({empresas:S.empresas,activeId:S.activeId,planCuentas:S.planCuentas,ufvData:S.ufvData,nits:S.nits}));}catch(e){}
 }
 function fbPushGlobal(){
@@ -1396,6 +1404,9 @@ function fbPushGlobal(){
   });
   // V3.48: si este navegador no tiene una llave de IA pero la nube sí, se conserva la de la nube
   CX_IA_KEYS.forEach(function(k){if(!snap[k]&&fbGlobalCloud&&fbGlobalCloud[k])snap[k]=fbGlobalCloud[k];});
+  // V3.49: con intermediario de IA activo, las keys se quitan de la nube (quedan solo en el intermediario)
+  if(_cxIaProxyQuitar){snap.ia_proxy=null;_cxIaProxyQuitar=false;}
+  if(snap.ia_proxy){snap.ia_key=null;snap.ia_vkey=null;}
   fbGlobalCloud=snap;
   fbDb.collection('contax_config').doc('global').set({
     data:JSON.stringify(snap),
@@ -1424,7 +1435,7 @@ function fbListenGlobal(){
         if(Array.isArray(g[k])&&!g[k].length&&loc&&loc.length){delete g[k];reparar=true;}
       });
       // V3.48: si una versión vieja borró una llave de IA de la nube y este navegador la tiene, se vuelve a subir
-      var repararIA=CX_IA_KEYS.some(function(k){return !g[k]&&!!localStorage.getItem(k);});
+      var repararIA=!g.ia_proxy&&CX_IA_KEYS.some(function(k){return !g[k]&&!!localStorage.getItem(k);});
       var _gs=globalSnapshot();CX_LISTAS2.forEach(function(k){delete _gs[k];});
       if(JSON.stringify(g)!==JSON.stringify(_gs)){
         syncApplying=true;applyGlobal(g);syncApplying=false;
@@ -1508,7 +1519,7 @@ function scheduleSyncGlobal(){
       // claves locales/personales que NO se sincronizan
       if(k==='cx_session'||k==='cu'||k==='ca'||k==='cx_darkmode'||k==='ai_reporte'||k==='cx_access'||k==='cx_override_code'||k.indexOf('ia_msgs')===0)return;
       if(k==='cx_authusers'||k==='cx_perms'){scheduleAcceso();return;}
-      if(k==='cx_vidautil'||k==='cx_plans'||k==='lista_eeff'||k==='cx_gsheet_url'||k==='cx_gsheet_colcfg'||k==='ia_key'||k==='ia_prov'||k==='ia_vkey'||k==='ia_vprov'){scheduleSyncGlobal();return;}
+      if(k==='cx_vidautil'||k==='cx_plans'||k==='lista_eeff'||k==='cx_gsheet_url'||k==='cx_gsheet_colcfg'||k==='ia_key'||k==='ia_prov'||k==='ia_vkey'||k==='ia_vprov'||k==='ia_proxy'){scheduleSyncGlobal();return;}
       if(k==='contax_v2'){scheduleSync();scheduleSyncGlobal();return;}
       if(k.indexOf('cx_')===0&&S.activeId&&k.indexOf('_'+S.activeId)>-1){scheduleSync();}
     }catch(e){}
@@ -2430,8 +2441,52 @@ function renderConfig(c){
   '</div>';
 }
 
+// ═══ V3.49 — INTERMEDIARIO DE IA (Apps Script): las keys viven escondidas allá, no en el navegador ═══
+function iaProxyUrl(){return localStorage.getItem('ia_proxy')||'';}
+function iaProxyErr(c){
+  var t={sin_sesion:'Inicia sesión otra vez.',sin_pin:'Cierra sesión y vuelve a entrar con tu PIN para usar la IA.',
+    no_autorizado:'Tu correo no está autorizado para usar la IA.',pin_incorrecto:'Tu PIN cambió: cierra sesión y vuelve a entrar.',
+    limite_usuario:'Llegaste al límite de consultas de IA de hoy. Mañana se renueva.',limite_total:'El equipo llegó al límite de consultas de IA de hoy. Mañana se renueva.',
+    falta_gemini:'Falta la API key de Gemini en el intermediario de IA (Propiedades del script: GEMINI_KEY).',
+    faltan_keys:'El intermediario de IA no tiene API keys (Propiedades del script: DEEPSEEK_KEY y GEMINI_KEY).'};
+  return t[c]||String(c||'Error desconocido');
+}
+async function iaProxy(o,url){
+  var s=getCurrentUser()||{};
+  var body=Object.assign({accion:'ia'},o,{email:s.email||'',pin:s.pin||''});
+  var r=await fetch(url||iaProxyUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+  var d=await r.json();
+  if(!d.ok)throw new Error(iaProxyErr(d.error));
+  return o.accion==='probar'?d:(d.texto||'');
+}
+async function iaProxyGuardar(){
+  var inp=document.getElementById('ia-px');var url=(inp&&inp.value||'').trim();
+  if(!url){if(confirm('¿Dejar de usar el intermediario? Tendrás que volver a pegar las API keys en esta pestaña.')){localStorage.removeItem('ia_proxy');_cxIaProxyQuitar=true;scheduleSyncGlobal();re();}return;}
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){alert('La URL debe empezar con https://script.google.com/ y terminar en /exec');return;}
+  try{
+    var d=await iaProxy({accion:'probar'},url);
+    var falta=[];if(!d.deepseek)falta.push('DEEPSEEK_KEY');if(!d.gemini)falta.push('GEMINI_KEY');
+    if(falta.length&&!confirm('El intermediario responde, pero le falta: '+falta.join(' y ')+'.\n¿Guardarlo igual?'))return;
+    localStorage.setItem('ia_proxy',url);localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');
+    re();alert('✓ Intermediario de IA conectado.\nDeepSeek: '+(d.deepseek?'sí':'NO')+' · Gemini: '+(d.gemini?'sí':'NO')+'\nLas API keys se quitaron del sistema y de la nube: ahora solo están en el intermediario.');
+  }catch(e){alert('No se pudo conectar con el intermediario: '+e.message);}
+}
+var _cxIaProxyQuitar=false;
+function iaProxyBox(){
+  var url=iaProxyUrl();
+  return '<div style="background:var(--nm-campo,#EEF7F0);border:1px solid var(--nm-borde,#DAF1DE);border-radius:8px;padding:10px 12px;margin-bottom:12px">'+
+    '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px">🔒 Intermediario de IA '+(url?'— ACTIVO':'(recomendado)')+'</div>'+
+    '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">'+(url
+      ?'Las API keys están escondidas en el intermediario (Apps Script): nadie puede verlas. Texto → DeepSeek. Imágenes y PDF → Gemini.'
+      :'Pega aquí la URL /exec del Apps Script "IA NUMMEROS CONTABLE". Así las API keys quedan escondidas y ya no se guardan en el sistema.')+'</div>'+
+    (isCurrentAdmin()
+      ?'<div style="display:flex;gap:8px"><input type="text" id="ia-px" value="'+url.replace(/"/g,'')+'" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1"/><button class="btn-purple" onclick="iaProxyGuardar()">Probar y guardar</button></div>'
+      :'<div style="font-size:11px;color:var(--nm-suave,#557363)">'+(url?'Configurado por el administrador.':'Aún no configurado.')+'</div>')+
+  '</div>';
+}
 // Credenciales para tareas con imagen: usa la key de VISIÓN si está configurada; si no, la principal.
 function iaVisionCreds(){
+  if(iaProxyUrl())return {key:'proxy',prov:'proxy',dedicated:true};
   var vk=localStorage.getItem('ia_vkey')||'';
   var vp=localStorage.getItem('ia_vprov')||'gemini';
   if(vk)return {key:vk,prov:vp,dedicated:true};
@@ -2465,7 +2520,9 @@ function extractConfigFromImage(input){
   rd.readAsDataURL(f);input.value='';
 }
 async function iaVision(prompt,mime,b64,url,key,prov){
-  if(prov==='claude'){
+  if(prov==='proxy'){
+    return await iaProxy({messages:[{role:'user',content:prompt}],archivo:{mime:mime,data:b64},maxTokens:900});
+  } else if(prov==='claude'){
     var r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:900,messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image',source:{type:'base64',media_type:mime,data:b64}}]}]})});
     var d=await r.json();return (d.content&&d.content[0]&&d.content[0].text)||(d.error&&('Error: '+d.error.message))||'';
   } else if(prov==='openai'){
@@ -4768,6 +4825,7 @@ function renderIAApi(c){
   const chat=msgs.map(m=>'<div style="margin-bottom:8px;display:flex;gap:8px;'+(m.role==='user'?'flex-direction:row-reverse':'')+'"><div style="background:'+(m.role==='user'?'#163832':'#DAF1DE')+';color:'+(m.role==='user'?'#fff':'#163832')+';padding:8px 12px;border-radius:8px;max-width:80%;font-size:12px;white-space:pre-wrap">'+m.content+'</div></div>').join('');
   return '<div class="card"><div class="h2"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:5px"><rect x="5" y="7" width="14" height="12" rx="2"/><path d="M12 3v4M9 12h.01M15 12h.01M9.5 16h5M3 11v3M21 11v3"/></svg>IA Asistente Contable</div>'+
     '<p class="nota">Conecta tu API de IA para analizar el balance. La IA recibe todos los datos contables automáticamente.</p>'+
+    iaProxyBox()+(iaProxyUrl()?'':(''+
     '<div class="g2" style="margin-bottom:12px">'+
     '<div><label>Proveedor</label><select id="ia-p" onchange="localStorage.setItem(\'ia_prov\',this.value)"><option value="claude"'+(prov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(prov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option><option value="deepseek"'+(prov==='deepseek'?' selected':'')+'>DeepSeek</option><option value="gemini"'+(prov==='gemini'?' selected':'')+'>Gemini (Google)</option></select></div>'+
     '<div><label>API Key '+(isCurrentAdmin()?'(compartida con el equipo)':'(configurada por el administrador)')+'</label>'+
@@ -4786,7 +4844,7 @@ function renderIAApi(c){
         (isCurrentAdmin()
           ?'<input type="password" id="ia-vk" value="'+vkey+'" placeholder="Pega tu API key de Gemini aquí" onblur="localStorage.setItem(\'ia_vkey\',this.value);re()"/>'
           :'<input type="password" value="'+(vkey?'••••••••••':'')+'" disabled placeholder="'+(vkey?'Configurada':'Aún no configurada')+'" style="background:var(--nm-fondo,#F4FAF5);color:var(--nm-suave,#557363)"/>')+
-      '</div></div></div>';})()+
+      '</div></div></div>';})()))+
     '<div style="background:var(--nm-fondo,#F4FAF5);border:1px solid var(--nm-borde,#DAF1DE);border-radius:8px;padding:12px;height:280px;overflow-y:auto;margin-bottom:8px" id="ia-chat">'+
     (chat||'<div style="color:var(--nm-suave,#557363);text-align:center;padding:40px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1-4.5A8 8 0 1121 12z"/></svg> Inicia una conversación.<br><small>La IA tiene acceso a todos los datos de tu balance.</small></div>')+
     '</div>'+
@@ -4845,7 +4903,7 @@ function iaScrollBottom(){
 
 async function sendIA(){
   const inp=document.getElementById('ia-i');const msg=inp?.value?.trim();if(!msg)return;
-  const key=localStorage.getItem('ia_key')||'';const prov=localStorage.getItem('ia_prov')||'claude';
+  const _px=iaProxyUrl();const key=_px?'proxy':(localStorage.getItem('ia_key')||'');const prov=_px?'proxy':(localStorage.getItem('ia_prov')||'claude');
   if(!key){alert('Configura tu API key primero');return;}
   const msgs=getIaMsgs();
   const c=calcAll();const cfg=emp().cfg;
@@ -4854,7 +4912,9 @@ async function sendIA(){
   inp.value='...enviando...';
   try{
     let resp='';
-    if(prov==='claude'){
+    if(prov==='proxy'){
+      resp=await iaProxy({system:'Eres un contador experto boliviano. Responde SOLO con base en los datos reales del sistema CONTAX que se te dan a continuación; si un dato no aparece en el contexto, dilo claramente y NO lo inventes. Todos los montos están en Bolivianos (Bs). Contexto: '+ctx,messages:msgs,maxTokens:1000});
+    } else if(prov==='claude'){
       const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1000,system:'Eres un contador experto boliviano. Responde SOLO con base en los datos reales del sistema CONTAX que se te dan a continuación; si un dato no aparece en el contexto, dilo claramente y NO lo inventes. Todos los montos están en Bolivianos (Bs). Analiza los datos y da respuestas precisas y concisas.',messages:[{role:'user',content:ctx+'\n\n'+msgs.map(m=>m.role+': '+m.content).join('\n')}]})});
       const d=await r.json();resp=d.content?.[0]?.text||d.error?.message||JSON.stringify(d);
     } else if(prov==='openai'){
@@ -5514,7 +5574,7 @@ function _finishPinLogin(em,pin,err){
     var list=getAuthUsers();var idx=list.findIndex(function(x){return normEmail(x.email)===em;});
     if(idx>=0){list[idx].pin=pin;saveAuthUsers(list);u=list[idx];}
   } else if(String(u.pin)!==String(pin)){if(err)err.textContent='PIN incorrecto.';return;}
-  setSession({username:u.email,email:u.email,nombre:u.nombre||u.email,rol:u.rol});
+  setSession({username:u.email,email:u.email,nombre:u.nombre||u.email,rol:u.rol,pin:String(u.pin||pin)});
   localStorage.setItem('cu',u.nombre||u.email);
   if(typeof startPresence==='function')startPresence();
   re();
@@ -5834,7 +5894,7 @@ async function sendFloatIA(){
   const img=window._iaImg;
   if(!msg&&!img)return;
   // Con imagen adjunta usa la key de VISIÓN (Gemini); sin imagen, la principal (p. ej. DeepSeek).
-  var _cr=img?iaVisionCreds():{key:localStorage.getItem('ia_key')||'',prov:localStorage.getItem('ia_prov')||'claude'};
+  var _cr=img?iaVisionCreds():(iaProxyUrl()?{key:'proxy',prov:'proxy'}:{key:localStorage.getItem('ia_key')||'',prov:localStorage.getItem('ia_prov')||'claude'});
   const key=_cr.key;const prov=_cr.prov;
   if(!key){alert(img?'Configura una API key con visión (Gemini) en la pestaña NUMMEROS IA':'Configura tu API key en la pestaña NUMMEROS IA');return;}
   if(img&&prov==='deepseek'){alert('Falta la API key de Visión. Ve a la pestaña "NUMMEROS IA", en el recuadro "API Key para leer imágenes y documentos PDF" elige Gemini y pega tu API key de Gemini (la sacas en aistudio.google.com/apikey). DeepSeek, que es tu IA principal, no puede leer imágenes ni PDF.');return;}
@@ -5850,7 +5910,11 @@ async function sendFloatIA(){
   var sys='Eres un contador experto boliviano. Responde SOLO con base en los datos reales del sistema CONTAX que se te dan a continuación; si un dato no aparece en el contexto, dilo claramente y NO lo inventes. Todos los montos están en Bolivianos (Bs). Contexto: '+ctx;
   try{
     let resp='';
-    if(prov==='claude'){
+    if(prov==='proxy'){
+      var pm=msgs.map(function(m,i){return {role:m.role,content:(i===msgs.length-1&&img)?userText:m.content};});
+      resp=await iaProxy({system:sys,messages:pm,archivo:img?{mime:img.mime,data:img.data}:null,maxTokens:1200});
+    }
+    else if(prov==='claude'){
       var cm=msgs.map(function(m,i){
         if(i===msgs.length-1&&img)return {role:m.role,content:[{type:'text',text:userText},esPdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:img.data}}:{type:'image',source:{type:'base64',media_type:img.mime,data:img.data}}]};
         return {role:m.role,content:m.content};
@@ -5876,8 +5940,9 @@ async function sendFloatIA(){
 
 // ═══ AI REPORTE GENERATOR ════════════════════════════════════
 async function genAIReporte(){
-  const key=localStorage.getItem('ia_key')||'';
-  const prov=localStorage.getItem('ia_prov')||'claude';
+  const _px=iaProxyUrl();
+  const key=_px?'proxy':(localStorage.getItem('ia_key')||'');
+  const prov=_px?'proxy':(localStorage.getItem('ia_prov')||'claude');
   if(!key){
     alert('Configura tu API key en la pestaña "NUMMEROS IA" primero.');
     S.tab='iaapi';re();return;
@@ -5929,7 +5994,9 @@ Sé claro, profesional y usa lenguaje que un cliente no contador pueda entender.
   
   try{
     let resp='';
-    if(prov==='claude'){
+    if(prov==='proxy'){
+      resp=await iaProxy({system:'Eres contador boliviano experto de la firma CONTAX. Responde siempre en español.',messages:[{role:'user',content:prompt}],maxTokens:1500});
+    } else if(prov==='claude'){
       const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
         headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},
         body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:1500,

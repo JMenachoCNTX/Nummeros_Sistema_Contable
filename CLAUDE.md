@@ -28,7 +28,12 @@ Tributario, Compensaciones, Verificaciones, NITs, Historial, Usuarios, Configura
   - `contax_config/empresas`, `contax_config/panel` (llave del puente del panel), `contax_presence`.
 - **localStorage** del navegador (claves `cx_*`, `contax_v2`) como copia local.
 - **Apps Script del panel NUMMEROS** (`PANEL_PUENTE`) para la Lista EEFF; ese código no está aquí.
-- IA: llama directo desde el navegador a Anthropic, OpenAI o Gemini con la llave configurada.
+- IA (desde V3.49): si hay **Intermediario de IA** (`ia_proxy` en `contax_config/global`, URL /exec de Apps Script),
+  todo pasa por `apps-script/IA-INTERMEDIARIO.gs` (proyecto "IA NUMMEROS CONTABLE", cuenta info@contaxbolivia.com):
+  texto → DeepSeek, imágenes/PDF → Gemini (`gemini-flash-latest`). Las keys están en Propiedades del script
+  (`DEEPSEEK_KEY`, `GEMINI_KEY`), nunca en el repo ni en Firestore. Verifica correo + PIN contra `contax_config/acceso`
+  (la sesión guarda el PIN) y tiene límite diario. Sin intermediario, el navegador llama directo con las keys de la pestaña
+  NUMMEROS IA (`ia_key` principal, `ia_vkey` de Visión), que no se borran desde navegadores que no las tienen (V3.48).
 
 ## Cómo se publica
 - GitHub Pages desde `main`, dominio **sistema.contaxbolivia.com** (archivo `CNAME`).
