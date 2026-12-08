@@ -347,8 +347,12 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.49';
+const VERSION='V3.50';
 const CHANGELOG=[
+  {v:'V3.50', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: en vez de un Apps Script aparte, la IA ahora pasa por el PUENTE del panel NUMMEROS (el mismo de la Lista EEFF) y usa las claves de IA del panel: DeepSeek para texto y tu Gemini de pago para imágenes y PDF.',
+    'Se activa en NUMMEROS IA → "Probar y activar". Al activarla, las API keys se quitan del Sistema Contable y de su nube.'
+  ]},
   {v:'V3.49', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: nuevo "Intermediario de IA" (Apps Script). Las API keys de DeepSeek y Gemini se guardan escondidas allá y ya no en el sistema ni en la nube, así nadie puede verlas ni gastarlas. Texto → DeepSeek; imágenes y PDF → Gemini.',
     'El intermediario solo responde a los usuarios autorizados del sistema (correo + PIN) y tiene un límite diario de consultas por usuario y para todo el equipo.',
@@ -1384,8 +1388,8 @@ function applyGlobal(g){
   if(g.ia_prov)try{localStorage.setItem('ia_prov',g.ia_prov);}catch(e){}
   if(g.ia_vkey)try{localStorage.setItem('ia_vkey',g.ia_vkey);}catch(e){}
   if(g.ia_vprov)try{localStorage.setItem('ia_vprov',g.ia_vprov);}catch(e){}
-  // V3.49: con intermediario de IA, las keys ya no se guardan en el navegador
-  if(g.ia_proxy)try{localStorage.setItem('ia_proxy',g.ia_proxy);localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');}catch(e){}
+  // V3.50: con la IA por el PUENTE, las keys ya no se guardan en el navegador
+  if(g.ia_proxy==='puente')try{localStorage.setItem('ia_proxy',g.ia_proxy);localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');}catch(e){}
   try{localStorage.setItem('contax_v2',JSON.stringify({empresas:S.empresas,activeId:S.activeId,planCuentas:S.planCuentas,ufvData:S.ufvData,nits:S.nits}));}catch(e){}
 }
 function fbPushGlobal(){
@@ -1404,7 +1408,7 @@ function fbPushGlobal(){
   });
   // V3.48: si este navegador no tiene una llave de IA pero la nube sí, se conserva la de la nube
   CX_IA_KEYS.forEach(function(k){if(!snap[k]&&fbGlobalCloud&&fbGlobalCloud[k])snap[k]=fbGlobalCloud[k];});
-  // V3.49: con intermediario de IA activo, las keys se quitan de la nube (quedan solo en el intermediario)
+  // V3.50: con la IA por el PUENTE, las keys se quitan de la nube (quedan solo en el panel NUMMEROS)
   if(_cxIaProxyQuitar){snap.ia_proxy=null;_cxIaProxyQuitar=false;}
   if(snap.ia_proxy){snap.ia_key=null;snap.ia_vkey=null;}
   fbGlobalCloud=snap;
@@ -2441,47 +2445,55 @@ function renderConfig(c){
   '</div>';
 }
 
-// ═══ V3.49 — INTERMEDIARIO DE IA (Apps Script): las keys viven escondidas allá, no en el navegador ═══
-function iaProxyUrl(){return localStorage.getItem('ia_proxy')||'';}
+// ═══ V3.50 — IA POR EL PUENTE DEL PANEL NUMMEROS: las keys viven en el panel (config/app), no en el navegador ═══
+// 'ia_proxy' = 'puente' activa este modo (se comparte con el equipo por contax_config/global).
+function iaProxyUrl(){return localStorage.getItem('ia_proxy')==='puente'?PANEL_PUENTE:'';}
 function iaProxyErr(c){
-  var t={sin_sesion:'Inicia sesión otra vez.',sin_pin:'Cierra sesión y vuelve a entrar con tu PIN para usar la IA.',
-    no_autorizado:'Tu correo no está autorizado para usar la IA.',pin_incorrecto:'Tu PIN cambió: cierra sesión y vuelve a entrar.',
-    limite_usuario:'Llegaste al límite de consultas de IA de hoy. Mañana se renueva.',limite_total:'El equipo llegó al límite de consultas de IA de hoy. Mañana se renueva.',
-    falta_gemini:'Falta la API key de Gemini en el intermediario de IA (Propiedades del script: GEMINI_KEY).',
-    faltan_keys:'El intermediario de IA no tiene API keys (Propiedades del script: DEEPSEEK_KEY y GEMINI_KEY).'};
+  var t={limite_total:'El Sistema Contable llegó al límite de consultas de IA de hoy. Mañana se renueva.',
+    falta_gemini:'Falta la clave de Gemini en el panel NUMMEROS (Configuración → IA → Clave de Gemini).',
+    faltan_keys:'El panel NUMMEROS no tiene claves de IA (Configuración → IA).',sin_mensaje:'Escribe una pregunta.',
+    accion_desconocida:'El PUENTE del panel aún no tiene la IA del Sistema Contable (falta publicar su versión 67).'};
   return t[c]||String(c||'Error desconocido');
 }
-async function iaProxy(o,url){
-  var s=getCurrentUser()||{};
-  var body=Object.assign({accion:'ia'},o,{email:s.email||'',pin:s.pin||''});
-  var r=await fetch(url||iaProxyUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
+async function iaPanelKey(){
+  if(panelKey())return panelKey();
+  if(!fbDb)return '';
+  try{var snap=await fbDb.collection('contax_config').doc('panel').get();var k=snap.exists?((snap.data()||{}).key||''):'';
+    if(k)try{localStorage.setItem('cx_panel_key',k);}catch(e){}return k;}catch(e){return '';}
+}
+async function iaProxy(o){
+  var k=await iaPanelKey();
+  if(!k)throw new Error('Falta la clave de conexión con el panel NUMMEROS (pestaña Lista EEFF).');
+  var body={action:o.accion==='probar'?'sis_ia_probar':'sis_ia',key:k,system:o.system||'',messages:o.messages||[],archivo:o.archivo||null,maxTokens:o.maxTokens||1500};
+  var r=await fetch(PANEL_PUENTE,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   var d=await r.json();
   if(!d.ok)throw new Error(iaProxyErr(d.error));
   return o.accion==='probar'?d:(d.texto||'');
 }
-async function iaProxyGuardar(){
-  var inp=document.getElementById('ia-px');var url=(inp&&inp.value||'').trim();
-  if(!url){if(confirm('¿Dejar de usar el intermediario? Tendrás que volver a pegar las API keys en esta pestaña.')){localStorage.removeItem('ia_proxy');_cxIaProxyQuitar=true;scheduleSyncGlobal();re();}return;}
-  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){alert('La URL debe empezar con https://script.google.com/ y terminar en /exec');return;}
+async function iaProxyGuardar(activar){
+  if(!activar){
+    if(confirm('¿Dejar de usar la IA del PUENTE? Tendrás que volver a pegar las API keys en esta pestaña.')){localStorage.removeItem('ia_proxy');_cxIaProxyQuitar=true;scheduleSyncGlobal();re();}
+    return;
+  }
   try{
-    var d=await iaProxy({accion:'probar'},url);
-    var falta=[];if(!d.deepseek)falta.push('DEEPSEEK_KEY');if(!d.gemini)falta.push('GEMINI_KEY');
-    if(falta.length&&!confirm('El intermediario responde, pero le falta: '+falta.join(' y ')+'.\n¿Guardarlo igual?'))return;
-    localStorage.setItem('ia_proxy',url);localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');
-    re();alert('✓ Intermediario de IA conectado.\nDeepSeek: '+(d.deepseek?'sí':'NO')+' · Gemini: '+(d.gemini?'sí':'NO')+'\nLas API keys se quitaron del sistema y de la nube: ahora solo están en el intermediario.');
-  }catch(e){alert('No se pudo conectar con el intermediario: '+e.message);}
+    var d=await iaProxy({accion:'probar'});
+    var falta=[];if(!d.deepseek)falta.push('DeepSeek');if(!d.gemini)falta.push('Gemini');
+    if(falta.length&&!confirm('El PUENTE responde, pero en el panel falta la clave de: '+falta.join(' y ')+'.\n¿Activarlo igual?'))return;
+    localStorage.setItem('ia_proxy','puente');localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');
+    re();alert('✓ IA conectada al PUENTE del panel NUMMEROS.\nDeepSeek: '+(d.deepseek?'sí':'NO')+' · Gemini: '+(d.gemini?'sí':'NO')+'\nLas API keys se quitaron del Sistema Contable y de su nube: ahora solo están en el panel.');
+  }catch(e){alert('No se pudo usar la IA del PUENTE: '+e.message);}
 }
 var _cxIaProxyQuitar=false;
 function iaProxyBox(){
-  var url=iaProxyUrl();
+  var on=!!iaProxyUrl();
   return '<div style="background:var(--nm-campo,#EEF7F0);border:1px solid var(--nm-borde,#DAF1DE);border-radius:8px;padding:10px 12px;margin-bottom:12px">'+
-    '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px">🔒 Intermediario de IA '+(url?'— ACTIVO':'(recomendado)')+'</div>'+
-    '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">'+(url
-      ?'Las API keys están escondidas en el intermediario (Apps Script): nadie puede verlas. Texto → DeepSeek. Imágenes y PDF → Gemini.'
-      :'Pega aquí la URL /exec del Apps Script "IA NUMMEROS CONTABLE". Así las API keys quedan escondidas y ya no se guardan en el sistema.')+'</div>'+
+    '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px">🔒 IA por el PUENTE del panel NUMMEROS '+(on?'— ACTIVA':'(recomendado)')+'</div>'+
+    '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">'+(on
+      ?'Se usan las claves de IA del panel NUMMEROS, que nadie puede ver desde aquí. Texto → DeepSeek. Imágenes y PDF → Gemini. Las claves se cambian en el panel (Configuración → IA).'
+      :'Usa las claves de IA que ya están en el panel NUMMEROS (DeepSeek y tu Gemini de pago). Así ya no se guardan API keys en el Sistema Contable.')+'</div>'+
     (isCurrentAdmin()
-      ?'<div style="display:flex;gap:8px"><input type="text" id="ia-px" value="'+url.replace(/"/g,'')+'" placeholder="https://script.google.com/macros/s/.../exec" style="flex:1"/><button class="btn-purple" onclick="iaProxyGuardar()">Probar y guardar</button></div>'
-      :'<div style="font-size:11px;color:var(--nm-suave,#557363)">'+(url?'Configurado por el administrador.':'Aún no configurado.')+'</div>')+
+      ?(on?'<button class="btn-del" onclick="iaProxyGuardar(false)">Desactivar</button>':'<button class="btn-purple" onclick="iaProxyGuardar(true)">Probar y activar</button>')
+      :'<div style="font-size:11px;color:var(--nm-suave,#557363)">'+(on?'Activada por el administrador.':'Aún no activada.')+'</div>')+
   '</div>';
 }
 // Credenciales para tareas con imagen: usa la key de VISIÓN si está configurada; si no, la principal.
@@ -5574,7 +5586,7 @@ function _finishPinLogin(em,pin,err){
     var list=getAuthUsers();var idx=list.findIndex(function(x){return normEmail(x.email)===em;});
     if(idx>=0){list[idx].pin=pin;saveAuthUsers(list);u=list[idx];}
   } else if(String(u.pin)!==String(pin)){if(err)err.textContent='PIN incorrecto.';return;}
-  setSession({username:u.email,email:u.email,nombre:u.nombre||u.email,rol:u.rol,pin:String(u.pin||pin)});
+  setSession({username:u.email,email:u.email,nombre:u.nombre||u.email,rol:u.rol});
   localStorage.setItem('cu',u.nombre||u.email);
   if(typeof startPresence==='function')startPresence();
   re();
