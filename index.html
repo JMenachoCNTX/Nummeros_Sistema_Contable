@@ -347,8 +347,11 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.46';
+const VERSION='V3.47';
 const CHANGELOG=[
+  {v:'V3.47', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: si subes una imagen o PDF y falta la API key de Visión, el aviso ahora explica exactamente dónde pegar la key de Gemini y dónde conseguirla.'
+  ]},
   {v:'V3.46', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: Gemini volvió a funcionar. El sistema usaba un modelo de Gemini que Google apagó; ahora usa siempre el modelo Flash más reciente de Google, para que no vuelva a fallar cuando Google retire modelos.',
     'Chat de IA: ahora puedes adjuntar documentos PDF (facturas, extractos, contratos, etc.) además de imágenes. Se leen con la key de Visión (Gemini recomendado); el chat normal sigue usando el proveedor principal (por ejemplo DeepSeek).'
@@ -2432,7 +2435,7 @@ function extractConfigFromImage(input){
   if(f.size>5*1024*1024){alert('La imagen es muy grande (máx 5 MB).');input.value='';return;}
   var _cr=iaVisionCreds();var key=_cr.key,prov=_cr.prov;
   if(!key){alert('Configura una API key con visión (Gemini, Claude o ChatGPT) en la pestaña "NUMMEROS IA".');input.value='';return;}
-  if(prov==='deepseek'){alert('DeepSeek no admite imágenes. Configura una API key de Visión (Gemini recomendado) en "NUMMEROS IA".');input.value='';return;}
+  if(prov==='deepseek'){alert('Falta la API key de Visión. Ve a la pestaña "NUMMEROS IA", en el recuadro "API Key para leer imágenes y documentos PDF" elige Gemini y pega tu API key de Gemini (la sacas en aistudio.google.com/apikey). DeepSeek, que es tu IA principal, no puede leer imágenes ni PDF.');input.value='';return;}
   var rd=new FileReader();
   rd.onload=function(){
     var url=rd.result;var m=/^data:([^;]+);base64,(.*)$/.exec(url);var mime=m?m[1]:'image/png',b64=m?m[2]:'';
@@ -5826,7 +5829,7 @@ async function sendFloatIA(){
   var _cr=img?iaVisionCreds():{key:localStorage.getItem('ia_key')||'',prov:localStorage.getItem('ia_prov')||'claude'};
   const key=_cr.key;const prov=_cr.prov;
   if(!key){alert(img?'Configura una API key con visión (Gemini) en la pestaña NUMMEROS IA':'Configura tu API key en la pestaña NUMMEROS IA');return;}
-  if(img&&prov==='deepseek'){alert('El proveedor de visión no admite imágenes. Configura una API key de Visión (Gemini recomendado) en NUMMEROS IA.');return;}
+  if(img&&prov==='deepseek'){alert('Falta la API key de Visión. Ve a la pestaña "NUMMEROS IA", en el recuadro "API Key para leer imágenes y documentos PDF" elige Gemini y pega tu API key de Gemini (la sacas en aistudio.google.com/apikey). DeepSeek, que es tu IA principal, no puede leer imágenes ni PDF.');return;}
   const esPdf=!!(img&&img.mime==='application/pdf');
   if(esPdf&&prov==='openai'){alert('Para leer documentos PDF configura la API key de Visión con Gemini (recomendado) o Claude en NUMMEROS IA.');return;}
   const msgs=getIaMsgs();
