@@ -347,8 +347,11 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.47';
+const VERSION='V3.48';
 const CHANGELOG=[
+  {v:'V3.48', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: las API keys compartidas (principal y de Visión) ya no se pueden borrar sin querer. Si un navegador o una versión vieja no las tiene, se conservan las de la nube; y si alguna se perdió de la nube, un navegador que la tenga la vuelve a subir.'
+  ]},
   {v:'V3.47', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: si subes una imagen o PDF y falta la API key de Visión, el aviso ahora explica exactamente dónde pegar la key de Gemini y dónde conseguirla.'
   ]},
@@ -850,6 +853,7 @@ var CX_LISTAS=['planCuentas'];          // listas protegidas dentro de contax_co
 // V3.45: UFVs y NITs viven en su propio documento (contax_config/listas). Las versiones viejas del sistema
 // que sigan abiertas solo escriben en "global", así que ya no pueden borrarlas.
 var CX_LISTAS2=['ufvData','nits'];
+var CX_IA_KEYS=['ia_key','ia_prov','ia_vkey','ia_vprov']; // V3.48: llaves de IA compartidas que nunca se borran desde un navegador que no las tiene
 var fbListasLoaded=false,fbListasCloud=null,fbListasListener=null,_fbGlobalRawListas=null,_listasTimer=null;
 function cxPermitirVacio(k){_cxAllowEmpty[k]=true;}
 var fbAuthResolved=false,fbUnavailable=false;
@@ -1390,6 +1394,8 @@ function fbPushGlobal(){
     }
     delete _cxAllowEmpty[k];
   });
+  // V3.48: si este navegador no tiene una llave de IA pero la nube sí, se conserva la de la nube
+  CX_IA_KEYS.forEach(function(k){if(!snap[k]&&fbGlobalCloud&&fbGlobalCloud[k])snap[k]=fbGlobalCloud[k];});
   fbGlobalCloud=snap;
   fbDb.collection('contax_config').doc('global').set({
     data:JSON.stringify(snap),
@@ -1417,6 +1423,8 @@ function fbListenGlobal(){
         var loc=S[k];
         if(Array.isArray(g[k])&&!g[k].length&&loc&&loc.length){delete g[k];reparar=true;}
       });
+      // V3.48: si una versión vieja borró una llave de IA de la nube y este navegador la tiene, se vuelve a subir
+      var repararIA=CX_IA_KEYS.some(function(k){return !g[k]&&!!localStorage.getItem(k);});
       var _gs=globalSnapshot();CX_LISTAS2.forEach(function(k){delete _gs[k];});
       if(JSON.stringify(g)!==JSON.stringify(_gs)){
         syncApplying=true;applyGlobal(g);syncApplying=false;
@@ -1426,7 +1434,7 @@ function fbListenGlobal(){
         CX_LISTAS.forEach(function(k){if(!fbGlobalCloud[k]||!fbGlobalCloud[k].length)fbGlobalCloud[k]=S[k]||[];});
         fbPushGlobal();
         if(typeof showNotif==='function')showNotif('Se restauró en la nube el Plan de cuentas guardado en este equipo');
-      }
+      }else if(repararIA){fbPushGlobal();}
     }catch(e){syncApplying=false;}
   },function(e){console.warn('listen global:',e.message);});
 }
