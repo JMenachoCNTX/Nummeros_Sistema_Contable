@@ -347,8 +347,12 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.45';
+const VERSION='V3.46';
 const CHANGELOG=[
+  {v:'V3.46', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: Gemini volvió a funcionar. El sistema usaba un modelo de Gemini que Google apagó; ahora usa siempre el modelo Flash más reciente de Google, para que no vuelva a fallar cuando Google retire modelos.',
+    'Chat de IA: ahora puedes adjuntar documentos PDF (facturas, extractos, contratos, etc.) además de imágenes. Se leen con la key de Visión (Gemini recomendado); el chat normal sigue usando el proveedor principal (por ejemplo DeepSeek).'
+  ]},
   {v:'V3.45', fecha:'2026-11-16', cambios:[
     'Las UFVs y los NITs se guardan ahora en su propio espacio de la nube. Una versión vieja del sistema que siga abierta en otra computadora ya no puede borrarlos.',
     'Si la nube llegara vacía y este equipo tiene las listas, las vuelve a subir solo.'
@@ -2457,7 +2461,7 @@ async function iaVision(prompt,mime,b64,url,key,prov){
     var r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:'gpt-4o-mini',messages:[{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:url}}]}]})});
     var d=await r.json();return (d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||(d.error&&('Error: '+d.error.message))||'';
   } else {
-    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inlineData:{mimeType:mime,data:b64}}]}]})});
+    var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inlineData:{mimeType:mime,data:b64}}]}]})});
     var d=await r.json();return (d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text)||(d.error&&('Error: '+d.error.message))||'';
   }
 }
@@ -4763,8 +4767,8 @@ function renderIAApi(c){
     // Segunda key SOLO para imágenes/capturas (visión)
     (function(){var vprov=localStorage.getItem('ia_vprov')||'gemini';var vkey=localStorage.getItem('ia_vkey')||'';return ''+
       '<div style="background:var(--nm-campo,#EEF7F0);border:1px solid var(--nm-borde,#DAF1DE);border-radius:8px;padding:10px 12px;margin-bottom:12px">'+
-      '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> API Key para imágenes / capturas (opcional)</div>'+
-      '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">Si tu proveedor principal no lee imágenes (como DeepSeek), configura aquí una key aparte (Gemini recomendado). Se usará SOLO al subir capturas; el chat normal seguirá usando el proveedor de arriba.</div>'+
+      '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> API Key para leer imágenes y documentos PDF (opcional)</div>'+
+      '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">Si tu proveedor principal no lee imágenes (como DeepSeek), configura aquí una key aparte (Gemini recomendado). Se usará SOLO al subir imágenes o PDF; el chat normal seguirá usando el proveedor de arriba.</div>'+
       '<div class="g2">'+
       '<div><label>Proveedor de Visión</label><select id="ia-vp" onchange="localStorage.setItem(\'ia_vprov\',this.value)"'+(isCurrentAdmin()?'':' disabled')+'><option value="gemini"'+(vprov==='gemini'?' selected':'')+'>Gemini (Google)</option><option value="claude"'+(vprov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(vprov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option></select></div>'+
       '<div><label>API Key de Visión</label>'+
@@ -4849,7 +4853,7 @@ async function sendIA(){
       const r=await fetch('https://api.deepseek.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:'deepseek-chat',messages:[{role:'system',content:'Eres un contador experto boliviano. Responde SOLO con base en los datos reales del sistema CONTAX que se te dan a continuación; si un dato no aparece en el contexto, dilo claramente y NO lo inventes. Todos los montos están en Bolivianos (Bs). Contexto: '+ctx},...msgs]})});
       const d=await r.json();resp=d.choices?.[0]?.message?.content||'Error';
     } else {
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:ctx+'\n\nConversación:\n'+msgs.map(m=>m.role+': '+m.content).join('\n')}]}]})});
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:ctx+'\n\nConversación:\n'+msgs.map(m=>m.role+': '+m.content).join('\n')}]}]})});
       const d=await r.json();resp=d.candidates?.[0]?.content?.parts?.[0]?.text||'Error';
     }
     msgs.push({role:'assistant',content:resp});
@@ -5793,9 +5797,9 @@ function renderFloatChat(){
       ${msgHTML||'<div style="text-align:center;color:rgba(255,255,255,.4);padding:30px 0;font-size:12px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M21 12a8 8 0 01-11.5 7.2L4 20l1-4.5A8 8 0 1121 12z"/></svg> Pregúntame sobre tu balance</div>'}
       ${!key?'<div style="background:rgba(255,165,0,.15);border:1px solid rgba(255,165,0,.3);border-radius:6px;padding:8px;font-size:11px;color:var(--nm-aviso,#93370D);margin-top:8px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.12em"><path d="M12 2l10 19H2z"/><path d="M12 9v5M12 18h.01"/></svg> Configura tu API key en la pestaña "NUMMEROS IA"</div>':''}
     </div>
-    ${window._iaImg?'<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--nm-fuerte,#163832);border-top:1px solid rgba(255,255,255,.08)"><img src="'+window._iaImg.url+'" style="height:36px;width:36px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.25)"/><span style="flex:1;font-size:11px;color:rgba(255,255,255,.7)">Imagen adjunta</span><button onclick="iaClearImage()" title="Quitar imagen" style="background:none;border:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:14px;line-height:1">✕</button></div>':''}
+    ${window._iaImg?'<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--nm-fuerte,#163832);border-top:1px solid rgba(255,255,255,.08)">'+(window._iaImg.mime==='application/pdf'?'<div style="height:36px;width:36px;display:flex;align-items:center;justify-content:center;border-radius:5px;border:1px solid rgba(255,255,255,.25);font-size:10px;font-weight:700;color:#FFFFFF">PDF</div><span style="flex:1;font-size:11px;color:rgba(255,255,255,.7);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+String(window._iaImg.name||'Documento PDF').replace(/[<>&"]/g,'')+'</span>':'<img src="'+window._iaImg.url+'" style="height:36px;width:36px;object-fit:cover;border-radius:5px;border:1px solid rgba(255,255,255,.25)"/><span style="flex:1;font-size:11px;color:rgba(255,255,255,.7)">Imagen adjunta</span>')+'<button onclick="iaClearImage()" title="Quitar archivo" style="background:none;border:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:14px;line-height:1">✕</button></div>':''}
     <div class="chat-float-inp">
-      <label title="Adjuntar imagen" style="display:flex;align-items:center;justify-content:center;width:34px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:6px;cursor:pointer;color:var(--nm-sobre-fuerte,#FFFFFF);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><input type="file" accept="image/*" style="display:none" onchange="iaPickImage(this)"/></label>
+      <label title="Adjuntar imagen o PDF" style="display:flex;align-items:center;justify-content:center;width:34px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:6px;cursor:pointer;color:var(--nm-sobre-fuerte,#FFFFFF);flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><input type="file" accept="image/*,application/pdf" style="display:none" onchange="iaPickImage(this)"/></label>
       <input type="text" id="fc-input" placeholder="Escribe tu pregunta..." onkeydown="if(event.key==='Enter')sendFloatIA()"/>
       <button onclick="sendFloatIA()" style="background:var(--nm-fuerte,#163832);color:var(--nm-sobre-fuerte,#FFFFFF);border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px">Enviar</button>
     </div>
@@ -5804,11 +5808,13 @@ function renderFloatChat(){
 }
 function iaPickImage(input){
   var f=input&&input.files&&input.files[0];if(!f)return;
-  if(f.type.indexOf('image/')!==0){alert('Selecciona una imagen.');return;}
-  if(f.size>4.5*1024*1024){alert('La imagen es muy grande (máximo 4.5 MB).');input.value='';return;}
+  var esPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+  if(!esPdf&&f.type.indexOf('image/')!==0){alert('Selecciona una imagen o un documento PDF.');input.value='';return;}
+  if(esPdf&&f.size>10*1024*1024){alert('El PDF es muy grande (máximo 10 MB).');input.value='';return;}
+  if(!esPdf&&f.size>4.5*1024*1024){alert('La imagen es muy grande (máximo 4.5 MB).');input.value='';return;}
   var rd=new FileReader();
   rd.onload=function(){var url=rd.result;var m=/^data:([^;]+);base64,(.*)$/.exec(url);
-    window._iaImg={mime:m?m[1]:'image/png',data:m?m[2]:'',url:url};re();};
+    window._iaImg={mime:esPdf?'application/pdf':(m?m[1]:'image/png'),data:m?m[2]:'',url:url,name:f.name||''};re();};
   rd.readAsDataURL(f);input.value='';
 }
 function iaClearImage(){window._iaImg=null;re();}
@@ -5821,11 +5827,13 @@ async function sendFloatIA(){
   const key=_cr.key;const prov=_cr.prov;
   if(!key){alert(img?'Configura una API key con visión (Gemini) en la pestaña NUMMEROS IA':'Configura tu API key en la pestaña NUMMEROS IA');return;}
   if(img&&prov==='deepseek'){alert('El proveedor de visión no admite imágenes. Configura una API key de Visión (Gemini recomendado) en NUMMEROS IA.');return;}
+  const esPdf=!!(img&&img.mime==='application/pdf');
+  if(esPdf&&prov==='openai'){alert('Para leer documentos PDF configura la API key de Visión con Gemini (recomendado) o Claude en NUMMEROS IA.');return;}
   const msgs=getIaMsgs();
   const c=calcAll();const cfg=emp().cfg;
   const ctx=iaContext();
-  const userText=msg||'Analiza esta imagen.';
-  msgs.push({role:'user',content:userText+(img?'  📷 [imagen adjunta]':'')});setIaMsgs(msgs);S.iaScroll=Date.now();
+  const userText=msg||(esPdf?'Lee y resume este documento.':'Analiza esta imagen.');
+  msgs.push({role:'user',content:userText+(img?(esPdf?'  📄 [PDF adjunto: '+(img.name||'documento')+']':'  📷 [imagen adjunta]'):'')});setIaMsgs(msgs);S.iaScroll=Date.now();
   window._iaImg=null;re();
   if(inp)inp.value='';
   var sys='Eres un contador experto boliviano. Responde SOLO con base en los datos reales del sistema CONTAX que se te dan a continuación; si un dato no aparece en el contexto, dilo claramente y NO lo inventes. Todos los montos están en Bolivianos (Bs). Contexto: '+ctx;
@@ -5833,7 +5841,7 @@ async function sendFloatIA(){
     let resp='';
     if(prov==='claude'){
       var cm=msgs.map(function(m,i){
-        if(i===msgs.length-1&&img)return {role:m.role,content:[{type:'text',text:userText},{type:'image',source:{type:'base64',media_type:img.mime,data:img.data}}]};
+        if(i===msgs.length-1&&img)return {role:m.role,content:[{type:'text',text:userText},esPdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:img.data}}:{type:'image',source:{type:'base64',media_type:img.mime,data:img.data}}]};
         return {role:m.role,content:m.content};
       });
       const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:700,system:sys,messages:cm})});const d=await r.json();resp=(d.content&&d.content[0]&&d.content[0].text)||(d.error&&d.error.message)||'Error';}
@@ -5847,7 +5855,7 @@ async function sendFloatIA(){
     else{
       var parts=[{text:sys+'\n\nConversación:\n'+msgs.map(function(m){return m.role+': '+m.content;}).join('\n')}];
       if(img)parts.push({inlineData:{mimeType:img.mime,data:img.data}});
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});const d=await r.json();resp=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text)||'Error';}
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:parts}]})});const d=await r.json();resp=(d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts&&d.candidates[0].content.parts[0]&&d.candidates[0].content.parts[0].text)||'Error';}
     msgs.push({role:'assistant',content:resp});
   }catch(e){msgs.push({role:'assistant',content:'Error: '+e.message});}
   setIaMsgs(msgs);S.iaScroll=Date.now();re();
@@ -5929,7 +5937,7 @@ Sé claro, profesional y usa lenguaje que un cliente no contador pueda entender.
         body:JSON.stringify({model:'deepseek-chat',messages:[{role:'system',content:'Eres contador boliviano.'},{role:'user',content:prompt}]})});
       const d=await r.json();resp=d.choices?.[0]?.message?.content||'Error';
     } else {
-      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key='+key,{method:'POST',
+      const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+key,{method:'POST',
         headers:{'Content-Type':'application/json'},
         body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
       const d=await r.json();resp=d.candidates?.[0]?.content?.parts?.[0]?.text||'Error';
