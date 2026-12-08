@@ -347,8 +347,11 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.50';
+const VERSION='V3.51';
 const CHANGELOG=[
+  {v:'V3.51', fecha:'2026-12-08', cambios:[
+    'NUMMEROS IA: los cambios de proveedor, API keys y la activación de la IA por el PUENTE ahora se guardan en la nube al instante. Antes podían quedarse solo en el navegador donde se hicieron, por eso el resto del equipo no recibía la key de Gemini.'
+  ]},
   {v:'V3.50', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: en vez de un Apps Script aparte, la IA ahora pasa por el PUENTE del panel NUMMEROS (el mismo de la Lista EEFF) y usa las claves de IA del panel: DeepSeek para texto y tu Gemini de pago para imágenes y PDF.',
     'Se activa en NUMMEROS IA → "Probar y activar". Al activarla, las API keys se quitan del Sistema Contable y de su nube.'
@@ -2480,7 +2483,7 @@ async function iaProxyGuardar(activar){
     var falta=[];if(!d.deepseek)falta.push('DeepSeek');if(!d.gemini)falta.push('Gemini');
     if(falta.length&&!confirm('El PUENTE responde, pero en el panel falta la clave de: '+falta.join(' y ')+'.\n¿Activarlo igual?'))return;
     localStorage.setItem('ia_proxy','puente');localStorage.removeItem('ia_key');localStorage.removeItem('ia_vkey');
-    re();alert('✓ IA conectada al PUENTE del panel NUMMEROS.\nDeepSeek: '+(d.deepseek?'sí':'NO')+' · Gemini: '+(d.gemini?'sí':'NO')+'\nLas API keys se quitaron del Sistema Contable y de su nube: ahora solo están en el panel.');
+    scheduleSyncGlobal();re();alert('✓ IA conectada al PUENTE del panel NUMMEROS.\nDeepSeek: '+(d.deepseek?'sí':'NO')+' · Gemini: '+(d.gemini?'sí':'NO')+'\nLas API keys se quitaron del Sistema Contable y de su nube: ahora solo están en el panel.');
   }catch(e){alert('No se pudo usar la IA del PUENTE: '+e.message);}
 }
 var _cxIaProxyQuitar=false;
@@ -4839,10 +4842,10 @@ function renderIAApi(c){
     '<p class="nota">Conecta tu API de IA para analizar el balance. La IA recibe todos los datos contables automáticamente.</p>'+
     iaProxyBox()+(iaProxyUrl()?'':(''+
     '<div class="g2" style="margin-bottom:12px">'+
-    '<div><label>Proveedor</label><select id="ia-p" onchange="localStorage.setItem(\'ia_prov\',this.value)"><option value="claude"'+(prov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(prov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option><option value="deepseek"'+(prov==='deepseek'?' selected':'')+'>DeepSeek</option><option value="gemini"'+(prov==='gemini'?' selected':'')+'>Gemini (Google)</option></select></div>'+
+    '<div><label>Proveedor</label><select id="ia-p" onchange="localStorage.setItem(\'ia_prov\',this.value);scheduleSyncGlobal()"><option value="claude"'+(prov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(prov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option><option value="deepseek"'+(prov==='deepseek'?' selected':'')+'>DeepSeek</option><option value="gemini"'+(prov==='gemini'?' selected':'')+'>Gemini (Google)</option></select></div>'+
     '<div><label>API Key '+(isCurrentAdmin()?'(compartida con el equipo)':'(configurada por el administrador)')+'</label>'+
       (isCurrentAdmin()
-        ?'<input type="password" id="ia-k" value="'+key+'" placeholder="Pega tu API key aquí" onblur="localStorage.setItem(\'ia_key\',this.value);re()"/>'
+        ?'<input type="password" id="ia-k" value="'+key+'" placeholder="Pega tu API key aquí" onblur="localStorage.setItem(\'ia_key\',this.value);scheduleSyncGlobal();re()"/>'
         :'<input type="password" value="'+(key?'••••••••••':'')+'" disabled placeholder="'+(key?'Configurada':'Aún no configurada por el administrador')+'" style="background:var(--nm-fondo,#F4FAF5);color:var(--nm-suave,#557363)"/>')+
     '</div></div>'+
     // Segunda key SOLO para imágenes/capturas (visión)
@@ -4851,10 +4854,10 @@ function renderIAApi(c){
       '<div style="font-size:11px;font-weight:700;color:var(--nm-acento,#235347);margin-bottom:6px"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> API Key para leer imágenes y documentos PDF (opcional)</div>'+
       '<div style="font-size:10px;color:var(--nm-acento,#235347);margin-bottom:8px">Si tu proveedor principal no lee imágenes (como DeepSeek), configura aquí una key aparte (Gemini recomendado). Se usará SOLO al subir imágenes o PDF; el chat normal seguirá usando el proveedor de arriba.</div>'+
       '<div class="g2">'+
-      '<div><label>Proveedor de Visión</label><select id="ia-vp" onchange="localStorage.setItem(\'ia_vprov\',this.value)"'+(isCurrentAdmin()?'':' disabled')+'><option value="gemini"'+(vprov==='gemini'?' selected':'')+'>Gemini (Google)</option><option value="claude"'+(vprov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(vprov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option></select></div>'+
+      '<div><label>Proveedor de Visión</label><select id="ia-vp" onchange="localStorage.setItem(\'ia_vprov\',this.value);scheduleSyncGlobal()"'+(isCurrentAdmin()?'':' disabled')+'><option value="gemini"'+(vprov==='gemini'?' selected':'')+'>Gemini (Google)</option><option value="claude"'+(vprov==='claude'?' selected':'')+'>Claude (Anthropic)</option><option value="openai"'+(vprov==='openai'?' selected':'')+'>ChatGPT (OpenAI)</option></select></div>'+
       '<div><label>API Key de Visión</label>'+
         (isCurrentAdmin()
-          ?'<input type="password" id="ia-vk" value="'+vkey+'" placeholder="Pega tu API key de Gemini aquí" onblur="localStorage.setItem(\'ia_vkey\',this.value);re()"/>'
+          ?'<input type="password" id="ia-vk" value="'+vkey+'" placeholder="Pega tu API key de Gemini aquí" onblur="localStorage.setItem(\'ia_vkey\',this.value);scheduleSyncGlobal();re()"/>'
           :'<input type="password" value="'+(vkey?'••••••••••':'')+'" disabled placeholder="'+(vkey?'Configurada':'Aún no configurada')+'" style="background:var(--nm-fondo,#F4FAF5);color:var(--nm-suave,#557363)"/>')+
       '</div></div></div>';})()))+
     '<div style="background:var(--nm-fondo,#F4FAF5);border:1px solid var(--nm-borde,#DAF1DE);border-radius:8px;padding:12px;height:280px;overflow-y:auto;margin-bottom:8px" id="ia-chat">'+
@@ -4865,7 +4868,7 @@ function renderIAApi(c){
     '<button class="btn-purple" onclick="sendIA()">Enviar</button>'+
     '<button onclick="clearIaChat()" class="btn-del"><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.14em;margin-right:4px"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13"/></svg></button>'+
     '</div>'+
-    '<div class="info iy" style="margin-top:8px;font-size:10px">API keys se guardan solo en tu navegador. Claude: console.anthropic.com | OpenAI: platform.openai.com</div></div>';
+    '<div class="info iy" style="margin-top:8px;font-size:10px">'+(iaProxyUrl()?'Las API keys están en el panel NUMMEROS (Configuración → IA); el Sistema Contable no las guarda.':'API keys compartidas con el equipo. Claude: console.anthropic.com | OpenAI: platform.openai.com')+'</div></div>';
 }
 // V64 — Contexto real de la empresa activa para la IA
 function iaContext(){
