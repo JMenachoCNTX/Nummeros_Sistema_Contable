@@ -347,8 +347,11 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.51';
+const VERSION='V3.52';
 const CHANGELOG=[
+  {v:'V3.52', fecha:'2026-12-08', cambios:[
+    'Nube: se arregló el guardado automático. Desde la segunda vez que se abría el sistema en un navegador, algunos cambios se quedaban solo en ese navegador: vida útil de activos, planes de cuentas guardados, Lista EEFF, URL y columnas de Google Sheets, permisos y, en cada empresa, las marcas de pagado/cobrado, comentarios, tributario y cuentas por cobrar. Ahora todos se suben a la nube al instante.'
+  ]},
   {v:'V3.51', fecha:'2026-12-08', cambios:[
     'NUMMEROS IA: los cambios de proveedor, API keys y la activación de la IA por el PUENTE ahora se guardan en la nube al instante. Antes podían quedarse solo en el navegador donde se hicieron, por eso el resto del equipo no recibía la key de Gemini.'
   ]},
@@ -1516,8 +1519,11 @@ function scheduleSyncGlobal(){
 }
 
 // ── Intercepta cualquier guardado local para disparar la sincronización ──
+// V3.52: la marca va en window. Antes iba en localStorage (localStorage.__cxPatched), que la GUARDABA para
+// siempre: desde la 2.ª visita el parche ya no se instalaba y estos cambios no subían a la nube.
 (function(){
-  if(!window.localStorage||localStorage.__cxPatched)return;
+  if(!window.localStorage||window.__cxPatchedLS)return;
+  try{localStorage.removeItem('__cxPatched');}catch(e){}
   var _set=localStorage.setItem.bind(localStorage);
   localStorage.setItem=function(k,v){
     _set(k,v);
@@ -1531,7 +1537,7 @@ function scheduleSyncGlobal(){
       if(k.indexOf('cx_')===0&&S.activeId&&k.indexOf('_'+S.activeId)>-1){scheduleSync();}
     }catch(e){}
   };
-  localStorage.__cxPatched=true;
+  window.__cxPatchedLS=true;
 })();
 
 function fbLogin(email,pass){
