@@ -336,6 +336,17 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<!-- Vista previa al compartir el enlace (WhatsApp, Facebook, Telegram) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NUMMEROS by CONTAX">
+<meta property="og:locale" content="es_BO">
+<meta property="og:title" content="Sistema Contable · NUMMEROS">
+<meta property="og:description" content="Contabilidad completa para pequeñas empresas, hecha a tu medida por NUMMEROS.">
+<meta property="og:url" content="https://sistema.contaxbolivia.com/">
+<meta property="og:image" content="https://sistema.contaxbolivia.com/og/portada.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <div id="root"></div>
@@ -347,7 +358,7 @@ body.dark-mode svg rect[fill="#163832"],body.dark-mode svg rect[fill="#235347"]{
 // VERSIÓN DEL SISTEMA — Única fuente de verdad
 // Al aprobar una versión: subir VERSION y agregar una entrada al inicio de CHANGELOG.
 // ══════════════════════════════════════════════════════════
-const VERSION='V3.52';
+const VERSION='V3.53';
 const CHANGELOG=[
   {v:'V3.52', fecha:'2026-12-08', cambios:[
     'Nube: se arregló el guardado automático. Desde la segunda vez que se abría el sistema en un navegador, algunos cambios se quedaban solo en ese navegador: vida útil de activos, planes de cuentas guardados, Lista EEFF, URL y columnas de Google Sheets, permisos y, en cada empresa, las marcas de pagado/cobrado, comentarios, tributario y cuentas por cobrar. Ahora todos se suben a la nube al instante.'
